@@ -1,36 +1,159 @@
 <!DOCTYPE html>
+
 <html lang="nl">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Info</title>
-</head>
-<body>
-  <h1>Gym-app</h1>
-  <p>Dit is mijn selfhosted site.</p>
+  <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <title>Info</title>
+  </head>
+  <body>
+    <h1>Gym-app</h1>
+    <p>Dit is mijn selfhosted site voor de projectopdracht van het OLOD DevOps. Hieronder leg ik per dienst snel uit wat het doet, waarom ik hiervoor koos en hoe het ingesteld is. Daarna leg ik nog uit hoe ik de deployment heb aangepakt. De code en de handleiding om alles op te zetten staan op <a href="https://github.com/Matthias-cell-ap/DevOps-projectopdracht">GitHub</a>.</p>
+    <ul>
+      <li><a href="https://gym.matthias-gym-app.duckdns.org">gym</a>: mijn eigen gym app (met login)</li>
+      <li><a href="https://notes.matthias-gym-app.duckdns.org">notes</a>: notities met Memos (met login)</li>
+      <li><a href="https://food.matthias-gym-app.duckdns.org">food</a>: voeding tracken met Schautrack (met login)</li>
+      <li><a href="https://status.matthias-gym-app.duckdns.org">status</a>: statuspagina met Gatus (met login)</li>
+      <li><a href="https://auth.matthias-gym-app.duckdns.org">auth</a>: de login, met Authelia (publiek bereikbaar)</li>
+      <li>info: deze pagina (publiek bereikbaar)</li>
+    </ul>
 
-  <h2>Diensten</h2>
-  <ul>
-    <li><a href="https://gym.matthias-gym-app.duckdns.org">gym</a>: Mijn persoonlijke gym app, het werkt ook samen met Authelia waardoor iedere gebruiker eigen accounts en data heeft.</li>
-    <li><a href="https://notes.matthias-gym-app.duckdns.org">notes</a>: Hier kan je notities maken met memos.</li>
-    <li><a href="https://food.matthias-gym-app.duckdns.org">food</a>: Dit is waar je voedingswaarde kan tracken om ze dan in de persoonlijke gym app te zetten.</li>
-    <li><a href="https://status.matthias-gym-app.duckdns.org">status</a>: Een status pagina waarin je kan zien of de andere services online zijn</li>
-    <li><a href="https://auth.matthias-gym-app.duckdns.org">auth</a>: Dit is de service die wordt gebruikt om de andere services logins te geven / te linken aan dit account.</li>
-    <li>info: Deze pagina geeft een kort overzicht en is bereikbaar zonder login.</li>
-  </ul>
+    <h1>Diensten</h1>
 
-  <h2>Beveiliging</h2>
-  <ul>
-    <li>Poorten 80 en 443 staan open op de VPS en 80 (http) wordt automatisch doorgestuurd naar 443 (https)</li>
-    <li>Alles heeft 1 login via Authelia behalve deze pagina.</li>
-    <li>Databases zitten op interne netwerken en de persoonlijke app spreekt zijn database aan via een api zodat er niets gelekt kan worden.</li>
-    <li>Geen geheimen in git</li>
-  </ul>
+    <h2>Gym-app</h2>
+    <h3>Algemeen doel</h3>
+    <p>Dit is mijn persoonlijke gym app. Het is een uitgebreide app waar je veel dingen kan bijhouden die natuurlijk met sporten te maken hebben. Hieronder vallen dingen zoals gewicht, kcal, macro's, slaap, workouts en meer. Een handige feature, en grotendeels de reden dat ik aan deze app ben begonnen, is de optie om alle data te kopiëren om het te laten analyseren door een LLM. Deze app werkt ook samen met Authelia, waardoor iedere gebruiker zijn eigen data heeft.</p>
+    <h3>Motivatie</h3>
+    <p>Deze app heb ik lang voor dit project gemaakt met behulp van AI, omdat ik mijn data wou kunnen laten analyseren voor dingen zoals mijn maintenance kcal te laten berekenen of mijn recovery in de gaten te houden, zonder dat ik alles manueel moest typen over tientallen verschillende, onoverzichtelijke notes. Een ander groot pluspunt was dat ik zelf, wanneer ik maar wou, wat ik maar wou kon toevoegen aan de app. Ik let bijvoorbeeld op de trend van mijn gewichten op gymoefeningen, maar dan had ik een karateblessure waardoor ik tijdelijk met lager gewicht moest werken. Als ik deze data zou ingeven en doorgeven aan een LLM, zou het niet weten waarom ik opeens zoveel lichter ging. Ik voegde dus gewoon een optie toe om notities toe te voegen per exercise of per workout.</p>
+    <h3>Technische opmerkingen</h3>
+    <p>De website bestaat uit 3 verschillende containers:</p>
+    <ol>
+      <li>gym: een nginx container die de website zelf toont en in contact staat met de api.</li>
+      <li>gym-api: de api (node.js), deze praat met de database (nr 3).</li>
+      <li>gym-db: de PostgreSQL database.</li>
+    </ol>
+    <ul>
+      <li>De api heeft zelf geen login. Na het inloggen bij Authelia stuurt Traefik je gebruikersnaam mee, en de api bewaart alles onder die naam. Zo ziet iedere gebruiker alleen zijn eigen data.</li>
+      <li>De api en de database zitten op een intern netwerk. Andere containers, buiten de gym-website zelf, kunnen er niet aan.</li>
+      <li>nginx zoekt de api bij ieder verzoek opnieuw op, zodat als het IP veranderd is in een nieuwe versie, het deze vindt en niet naar het oude IP blijft sturen.</li>
+      <li>Deze images worden automatisch gebouwd door GitHub Actions (zie CI/CD helemaal onderaan).</li>
+    </ul>
 
-  <h2>Backups</h2>
-  <p>Er wordt iedere nacht een backup gemaakt met restic. Het maakt een kopie op zowel de laptop als op de VPS</p>
+    <h2>Traefik</h2>
+    <h3>Algemeen doel</h3>
+    <p>Dit is de reverse proxy, hier komt alles binnen. Het zorgt er ook voor dat http-verzoeken omgezet worden naar https-verzoeken. Traefik vraagt ook de nodige certificaten aan en stuurt verzoeken steeds naar de juiste containers.</p>
+    <h3>Motivatie</h3>
+    <p>We moesten een reverse proxy gebruiken, en dit is er een waar ik al mee werkte door de opgegeven labo's. Bovendien is het makkelijk om mee te werken bij Docker. Je zet labels in het compose-bestand als je een nieuwe dienst toevoegt en dit wordt in de proxy automatisch gedaan, waardoor je niet in meerdere bestanden zaken moet gaan zoeken en aanpassen.</p>
+    <h3>Technische opmerkingen</h3>
+    <ul>
+      <li>Verzoeken op poort 80 (http) worden zoals eerder vermeld automatisch doorgestuurd naar poort 443 (https).</li>
+      <li>Ik gebruik een wildcard-certificaat (<code>*.matthias-gym-app.duckdns.org</code>) van Let's Encrypt voor alle subdomeinen. Dat wordt aangevraagd via DuckDNS met een DNS-challenge. De DuckDNS-token staat in <code>traefik.env</code>. Dit doe ik zodat je met 1 certificaat ineens veilige toegang hebt tot mijn pagina's.</li>
+      <li>Traefik negeert containers tenzij ze <code>traefik.enable=true</code> hebben. Elke dienst heeft een eigen router-naam. Toen ik per ongeluk overal dezelfde naam gebruikte, gaf alles een 404.</li>
+      <li>Op alles behalve info en auth staat de Authelia-middleware, zodat je eerst moet inloggen.</li>
+      <li>Traefik heeft in het Docker-netwerk een extra naam <code>auth.matthias-gym-app.duckdns.org</code>. Zo kunnen Memos en Schautrack Authelia rechtstreeks bereiken in plaats van via internet en de VPS.</li>
+      <li>Traefik is de enige container met open poorten (80 en 443).</li>
+    </ul>
 
-  <h2>CI/CD</h2>
-  <p>Wijzigingen worden doorgestuurd naar GitHub actions waar het eerst nog getest wordt. Een systemd-timer controleert dan om de 5 minuten of er een nieuwe versie is. Zo ja dan haalt het deze op</p>
-</body>
+    <h2>Authelia</h2>
+    <h3>Algemeen doel</h3>
+    <p>Authelia is de login voor alle diensten. Als je één keer inlogt, kan je overal in. Memos en Schautrack loggen ook in via Authelia (OIDC), zodat je daar geen apart wachtwoord nodig hebt.</p>
+    <h3>Motivatie</h3>
+    <p>Omdat ik mijn eigen gemaakte app erop heb staan, wil ik de site redelijk privé houden. Mensen mogen dus niet zomaar zelf een account aanmaken, alleen ik voeg gebruikers toe. Dat kan zowel met Authelia als met Authentik, maar ik heb voor Authelia gekozen omdat het kleiner is. Authentik zou voor mij toch amper meerwaarde hebben. Authelia werkt ook rechtstreeks samen met Traefik, en de gebruikers staan gewoon in één simpel bestand.</p>
+    <h3>Technische opmerkingen</h3>
+    <ul>
+      <li>Bij elk verzoek vraagt Traefik aan Authelia of je ingelogd bent. Zo niet, dan kom je op de loginpagina. Dit zorgt ervoor dat alle pagina's goed afgeschermd zijn.</li>
+      <li>Als Authelia niet draait, geeft alles behalve deze pagina een 404. Alles gaat dus dicht in plaats van open.</li>
+      <li>Standaard wordt alles geweigerd, en na het inloggen mag je ineens op alle subdomeinen.</li>
+      <li>De gebruikers staan in <code>users_database.yml</code>, met hun wachtwoord als hash. Dat bestand staat natuurlijk niet in git, wel een voorbeeldbestand met daarin al een gebruiker, zodat dit makkelijk gebruikt kan worden en er ook makkelijk nog gebruikers toegevoegd kunnen worden aan de hand van dit voorbeeld.</li>
+    </ul>
+
+    <h2>Memos</h2>
+    <h3>Algemeen doel</h3>
+    <p>Hier kan je notities maken. Het is een simpele app voor korte notities.</p>
+    <h3>Motivatie</h3>
+    <p>Ik gebruik het voor losse notities rond sporten, zoals karatetechnieken, ideeën voor workouts en dingen die ik wil vragen in mijn AI-chat. Memos is licht, werkt goed op mijn gsm in de browser en kan inloggen via Authelia. In het echt gebruik ik op mijn gsm nog steeds losse notities, aangezien ik de (slechte) gewoonte heb om oude notities niet te verwijderen. Ik wil dit dus niet in mijn gym app hebben, waardoor die vol zou staan hiermee. Dit doe ik bijvoorbeeld voor gedetailleerde uur-op-uurplanningen om de blok te combineren met mijn sporten. Ik heb vaak nieuwe notities iedere dag en dat zou mijn gym app onoverzichtelijk maken.</p>
+    <h3>Technische opmerkingen</h3>
+    <ul>
+      <li>De data staat in een SQLite-bestand in <code>data/memos</code>. Dit staat natuurlijk ook in mijn <code>.gitignore</code>, zodat dit niet publiek zichtbaar is op mijn repo.</li>
+      <li>Inloggen gaat via Authelia (OIDC). Die instellingen staan in de database van Memos zelf en niet in een bestand, daarom staat in de README hoe je dit kan opzetten.</li>
+      <li>Registreren staat uit. Het beheerdersaccount kan nog met een wachtwoord inloggen als reserve, maar je moet natuurlijk altijd eerst door Authelia.</li>
+    </ul>
+
+    <h2>Schautrack</h2>
+    <h3>Algemeen doel</h3>
+    <p>Dit is waar je je voeding kan tracken: kcal en macro's per dag. Die gegevens kan ik dan gebruiken in mijn gym app.</p>
+    <h3>Motivatie</h3>
+    <p>Voeding is een groot deel van mijn sport. Liefst zou ik zo'n service niet nodig gehad hebben, maar het is helaas lastig om een database van voedingsartikelen met hun voedingswaarde te implementeren in mijn eigen app. Vandaar gebruik ik in het echt een andere app, die helaas geen zelf te runnen service aanbood. Schautrack vond ik bij het zoeken naar alternatieven. Het draait op mijn eigen server, kan inloggen via Authelia en heeft een eigen database, zoals gevraagd.</p>
+    <h3>Technische opmerkingen</h3>
+    <ul>
+      <li>Schautrack heeft een eigen PostgreSQL-database die alleen op een intern netwerk zit (hetzelfde systeem als bij mijn gym app, maar zonder dat er een api tussen zit).</li>
+      <li>De instellingen staan in <code>schautrack.env</code>, zoals het databasewachtwoord en de OIDC-instellingen.</li>
+      <li>Registreren staat open. Dat is geen probleem, want je moet eerst door Authelia om er te geraken. Zo krijgt iedere Authelia-gebruiker automatisch een account bij zijn eerste login.</li>
+      <li>Schautrack koppelt een login op e-mailadres, daarom heeft elke gebruiker in Authelia een eigen e-mailadres.</li>
+    </ul>
+
+    <h2>Gatus</h2>
+    <h3>Algemeen doel</h3>
+    <p>Een statuspagina waarop je kan zien of de andere services online zijn. Gatus kijkt elke minuut of ze antwoorden.</p>
+    <h3>Motivatie</h3>
+    <p>Zo moet ik niet elke dienst zelf openen om te zien of alles werkt.</p>
+    <h3>Technische opmerkingen</h3>
+    <ul>
+      <li>De controles staan in <code>config/gatus/config.yaml</code>. Een dienst is "ok" als hij antwoordt met 200 en binnen 300 ms. Ik heb deze waarden getest en in normale omstandigheden lukt dit altijd. De parameters zijn dus goed afgesteld.</li>
+      <li>Voor de gym app wordt <code>/api/health</code> via de website gecontroleerd, zo test je de website, de api en de database in 1 keer.</li>
+      <li>Gatus kijkt rechtstreeks via het netwerk en niet via Authelia, dus het werkt zonder login.</li>
+      <li>De statuspagina zelf zit natuurlijk wel achter de login.</li>
+    </ul>
+
+    <h2>Info</h2>
+    <h3>Algemeen doel</h3>
+    <p>Als er tot hier gelezen is, is het redelijk duidelijk wat deze pagina juist doet. Het geeft een overzicht per dienst en is publiek bereikbaar.</p>
+    <h3>Motivatie</h3>
+    <p>De opdracht vraagt een statische infopagina. Ze is publiek, zodat iedereen kan zien wat hier draait.</p>
+    <h3>Technische opmerkingen</h3>
+    <p>nginx toont de map <code>info/</code> met enkel toestemming om te lezen. Als ik iets aanpas, staat het meteen online zonder herstart.</p>
+
+    <h2>Backups</h2>
+    <h3>Algemeen doel</h3>
+    <p>Er wordt iedere nacht een backup gemaakt met restic. Het maakt een kopie op zowel de laptop als op de VPS.</p>
+    <h3>Motivatie</h3>
+    <p>Tijdens het project ben ik zelf mijn Schautrack-account kwijtgeraakt door een volume te verwijderen tijdens een zoektocht naar de oplossing van een bug. Dit is een simpel voorbeeld van waarom backups belangrijk zijn. Restic versleutelt ook alles, waardoor de .env-bestanden in de backup geen securityrisico vormen.</p>
+    <h3>Technische opmerkingen</h3>
+    <ul>
+      <li>Het script <code>scripts/backup.sh</code>:
+        <ol>
+          <li>maakt een dump van de twee databases (<code>pg_dump</code>),</li>
+          <li>stopt Memos en Authelia even, zodat hun bestanden niet half gekopieerd worden. Dit zou gebeuren moest het backupscript op exact hetzelfde moment lopen dat zij naar hun database schrijven,</li>
+          <li>maakt de backup van de dumps, <code>data/</code>, de geheimen en de gebruikers,</li>
+          <li>kopieert de backup naar de VPS.</li>
+        </ol>
+      </li>
+      <li>De backup op de VPS is alleen bereikbaar via Tailscale.</li>
+      <li>De laatste 7 dagelijkse en 8 wekelijkse backups blijven bewaard.</li>
+      <li>De certificaten zitten er niet in, want Traefik vraagt deze automatisch opnieuw aan.</li>
+      <li>Een systemd-timer start het script elke nacht. Stond de laptop uit, dan gebeurt het bij de volgende start. Nu het 24/7 draait op een reservelaptop, zou dit dus altijd moeten lukken.</li>
+    </ul>
+
+    <h1>Deployment</h1>
+
+    <h2>Hoe het bereikbaar is</h2>
+    <pre><code>browser -&gt; DuckDNS -&gt; VPS (Azure) -&gt; Tailscale -&gt; laptop -&gt; Traefik -&gt; Authelia -&gt; app
+  </code></pre>
+    <p>In woorden betekent dit dat je in je browser naar het webadres gaat dat ik kreeg van DuckDNS. Dit is door een DNS-record bij DuckDNS verbonden met het publieke IP van de VPS die je als student kunt krijgen bij Azure. Op de VPS staan alleen poort 80 en 443 open. SSH gaat niet via internet, maar enkel via Tailscale. Omdat ik geen poorten open wil zetten op mijn laptop, gebruik ik Tailscale als tunnel om mijn laptop te verbinden met de VPS. Dit werkt doordat Tailscale een versleuteld privé netwerk maakt tussen mijn toestellen, waarin elk toestel een eigen IP krijgt. Op de VPS draait nginx, die alles wat op poort 80 en 443 binnenkomt doorstuurt naar het Tailscale-IP van de laptop. De VPS opent het verkeer niet, https stopt pas bij Traefik.</p>
+    <p>Op een manier heb ik zo een eigen soort Tailscale Funnel opgezet. Een echte Funnel zet een dienst van op je laptop publiek via de servers van Tailscale, met een domein van hen. Bij mij is het net anders: ik gebruik een eigen VPS die dient als de publieke 'ingang', en gebruik Tailscale als tunnel van die ingang naar mijn laptop. Zo kan ik mijn eigen domein gebruiken (om een echte website met een echt gekocht domein te simuleren) en heb ik een veilige plek in de cloud (de VPS) om mijn backups te zetten.</p>
+    <p>De laptop, die fungeert als server, stuurt de requests dan daar naar Traefik, de reverse proxy. Zoals eerder vermeld vraagt die dan authenticatie aan Authelia, waarna de gebruiker naar de gewenste app kan gaan. De oude laptop is een Windows en draait Ubuntu op WSL. Docker draait in deze Ubuntu-instantie.
+    Automatische updates staan op dit moment even uit op de laptop, er is via Taakplanner wel ingesteld dat WSL automatisch herstart moest de laptop toch opnieuw opgestart worden.</p>
+
+    <h2>Opstarten</h2>
+    <p>Alle diensten staan in het docker compose-bestand met vaste versies. Geheimen staan natuurlijk niet in git, in de plaats daarvan zijn er <code>.env.example</code>-bestanden waar geen gevoelige informatie in staat. Ze worden automatisch gekopieerd naar een normaal .env-bestand en sommige waarden worden al ingevuld. Daarna zijn er nog enkele manuele stappen die in de README.md gedocumenteerd staan.</p>
+
+    <h2>CI/CD</h2>
+    <ol>
+      <li>Een wijziging aan de gym app maak ik in een aparte branch, en die stuur ik in als pull request. Een pull request is een vraag om je wijzigingen samen te voegen met main, in plaats van ze rechtstreeks naar main te pushen. GitHub Actions bouwt de app en test ze om bijvoorbeeld te zien of gebruikers elkaars data niet per ongeluk kunnen zien.</li>
+      <li>Ik kan alleen mergen naar main als de test geslaagd is, dit zorgt ervoor dat er geen kapotte of onveilige versies online komen.</li>
+      <li>Op main worden de images gebouwd en op GitHub Container Registry gezet. GitHub Container Registry is de plek van GitHub om Docker-images op te slaan, zoals Docker Hub. Daar haalt de laptop ze op.</li>
+      <li>Op de laptop kijkt een systemd-timer elke 5 minuten of er een nieuwe versie is. Zo ja, dan haalt het deze op en start het ze.</li>
+    </ol>
+    <p>De laptop haalt de nieuwe versie zelf op, omdat GitHub de laptop niet kan bereiken. Dependabot stelt elke week updates voor, en die gaan ook door de test. Ik voer deze wel nog niet uit, omdat ik zolang er geen grote securityrisico's komen geen nieuwe versies wil riskeren die mogelijk de werking van mijn app vlak voor een voorstelling kunnen veranderen. De VPS update ik zelf met de hand, want daar verandert normaal gezien nooit iets.</p>
+  </body>
 </html>
