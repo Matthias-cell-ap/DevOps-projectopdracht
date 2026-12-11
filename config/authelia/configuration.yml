@@ -38,7 +38,7 @@ identity_providers:
     clients:
       - client_id: 'memos'
         client_name: 'Memos'
-        client_secret: '$pbkdf2-sha512$310000$IncyZMV2kO9vFS17ou9rSA$my0th6g/DVGvG7VAfNLqC/Z9VS.2iMrWuaNi0xDj2Lh4cjni.3SCNqvLwNXTK4bVgv9YI.yvMkd5wRdMLuuVLg'
+        client_secret: '$pbkdf2-sha512$310000$g7NrBujFScxDroxUJfI1yw$WVCUx/D6vxMWqwvxTi65fnwoTnDdxZObsxc.iRQJKQnpuKLFGOasfoZ4EbM8BLdZe9I2mBE3YfEKeluEfpYh4Q'
         public: false 
         authorization_policy: 'one_factor'
         redirect_uris:
@@ -52,7 +52,8 @@ identity_providers:
       - client_id: 'schautrack'
         client_name: 'schautrack'
         claims_policy: 'schautrack'
-        client_secret: '$pbkdf2-sha512$310000$LD5KHyRI8lPy7bvXT7Fd4Q$lCe/40rqnA9jcUjAa4CDLc6WZO/5ig8.TUdowNEyZ.gfxAGfwICrXvC01C55cvwFCDcl.m9YnaLQTSKr.Fe44A'
+        client_secret: '$pbkdf2-sha512$310000$lde9ga16d3OMRqw.suOFKQ$1ZRNt8S5/e4iNRdSgeYKCUFq4GkG1gf.46fAOLwUPE1MYVBkjREC40ZFUrGjAc.uZkgV/lN64PVVFmh9MfDwqw'
+        
         public: false 
         authorization_policy: 'one_factor'
         redirect_uris:
