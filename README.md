@@ -35,7 +35,7 @@ cd DevOps-projectopdracht/vps
 docker compose up -d
 docker compose exec backup-server create_user laptop
 ```
-7. De instellingen van Memos staan niet in een bestand maar in de database van Memos. Ga in de browser naar `https://notes.matthias-gym-app.duckdns.org` en log in. Je logt eerst in bij Authelia, daarna vraagt Memos om een beheerdersaccount aan te maken. Gebruik dezelfde gebruikersnaam als bij Authelia, dan komt de login via SSO later automatisch in hetzelfde account terecht. Ga dan in de settings naar de SSO-instellingen en vul onderstaande velden in.
+7. De instellingen van Memos staan niet in een bestand maar in de database van Memos. Ga in de browser naar `https://notes.matthias-gym-app.duckdns.org` en log in. Je logt eerst in bij Authelia, daarna vraagt Memos om een beheerdersaccount aan te maken. Gebruik dezelfde gebruikersnaam als bij Authelia, dan komt de login via SSO later automatisch in hetzelfde account terecht. Laat registratie aan staan, anders kunnen nieuwe Authelia-gebruikers niet inloggen via SSO. Ga dan in de settings naar de SSO-instellingen en vul onderstaande velden in.
    - Client ID: `memos`
    - Client secret: het random password van de eerste run van stap 4
    - Authorization endpoint: `https://auth.matthias-gym-app.duckdns.org/api/oidc/authorization`
